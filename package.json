@@ -1,0 +1,14 @@
+{
+  "name": "eververse-daily",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "send": "node eververse-daily.mjs --send"
+  },
+  "dependencies": {
+    "nodemailer": "^10.1.7"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

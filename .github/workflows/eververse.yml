@@ -1,0 +1,44 @@
+name: eververse-daily
+
+on:
+  workflow_dispatch:         # 允许手动触发测试
+
+permissions:
+  contents: write            # 需要把 state.json 提交回仓库
+
+concurrency:
+  group: eververse-daily     # 防止两次定时任务同时推送
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install deps
+        run: npm ci --no-audit --no-fund
+
+      - name: Run
+        run: node eververse-daily.mjs --send
+        env:
+          SMTP_HOST: ${{ secrets.SMTP_HOST }}
+          SMTP_PORT: ${{ secrets.SMTP_PORT }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          MAIL_TO:   ${{ secrets.MAIL_TO }}
+
+      - name: Persist state / history
+        run: |
+          git config user.name  "eververse-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A data 2>/dev/null || true
+          if ! git diff --staged --quiet; then
+            git commit -m "state: $(date -u +%F-%H%M)"
+            git push
+          fi
