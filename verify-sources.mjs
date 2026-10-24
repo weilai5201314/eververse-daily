@@ -1,39 +1,48 @@
-// 三个第三方源交叉校验：shoppation / eververse.report / kyberscorner
+// 三源交叉校验（合集模式）：shoppation / eververse.report / kyberscorner
+// 任一源缺失只警告；各源数量不同时取并集，重复的按 hash 合并
 // 用法: node verify-sources.mjs
 const SHOP = 'https://shoppation.com/api/shop-json/destiny2';
 const REPORT = 'https://api.eververse.report/api/eververse/current';
 const KYBER = 'https://kyberscorner.com/destiny2/eververse/';
 
-const get = async (url, opts = {}) => {
-  const r = await fetch(url, { cache: 'no-store', headers: { 'user-agent': 'Mozilla/5.0 (compatible; eververse-check)' }, ...opts });
+const get = async (url) => {
+  const r = await fetch(url, { cache: 'no-store', headers: { 'user-agent': 'Mozilla/5.0 (compatible; eververse-check)' } });
   if (!r.ok) throw new Error(url + ' -> HTTP ' + r.status);
   return r;
 };
 
 async function fromShoppation() {
   const j = await (await get(SHOP)).json();
-  const items = (j.items || [])
-    .filter((i) => /Bright Dust Offers|Silver Offers/.test(i.category || ''))
-    .map((i) => ({
-      hash: String(i.itemHash),
-      name: i.name,
-      type: i.rarity,
-      currency: i.category === 'Silver Offers' ? 'silver' : 'dust',
-      cost: Number(String(i.price).replace(/[^0-9]/g, '')),
-    }));
-  return { source: 'shoppation', updatedAt: j.updatedAt, items };
+  return {
+    source: 'shoppation',
+    updatedAt: j.updatedAt,
+    items: (j.items || [])
+      .filter((i) => /Bright Dust Offers|Silver Offers/.test(i.category || ''))
+      .map((i) => ({
+        hash: String(i.itemHash),
+        name: i.name,
+        type: i.rarity,
+        currency: i.category === 'Silver Offers' ? 'silver' : 'dust',
+        cost: Number(String(i.price).replace(/[^0-9]/g, '')),
+        icon: i.icon || '',
+      })),
+  };
 }
 
 async function fromReport() {
   const j = await (await get(REPORT)).json();
-  const items = (j.sales || []).map((s) => ({
-    hash: String(s.itemHash),
-    name: s.name,
-    type: s.itemType,
-    currency: 'dust',
-    cost: s.costQuantity,
-  }));
-  return { source: 'eververse.report', updatedAt: j.snapshotAt, items };
+  return {
+    source: 'eververse.report',
+    updatedAt: j.snapshotAt,
+    items: (j.sales || []).map((s) => ({
+      hash: String(s.itemHash),
+      name: s.name,
+      type: s.itemType,
+      currency: 'dust',
+      cost: s.costQuantity,
+      icon: s.iconUrl || '',
+    })),
+  };
 }
 
 async function fromKyber() {
@@ -48,65 +57,80 @@ async function fromKyber() {
     if (!hashM || !jsonM) continue;
     let data;
     try { data = JSON.parse(jsonM[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&')); } catch { continue; }
+    const iconM = /<img[^>]*src="([^"]+)"/.exec(m[0]);
     items.push({
       hash: hashM[1],
       name: data.name,
       type: data.itemType,
       currency: data.market === 'silver' ? 'silver' : 'dust',
       cost: Number(data.cost),
+      icon: iconM ? iconM[1].replace(/&#038;/g, '&') : '',
     });
   }
   const dateM = html.match(/CURRENT INVENTORY[\s\S]{0,400}?([A-Z][a-z]+ \d{1,2}, \d{4})/);
   return { source: 'kyberscorner', updatedAt: dateM ? dateM[1] : null, items };
 }
 
-const byCur = (list, cur) => list.filter((i) => i.currency === cur);
 const uniq = (list) => [...new Map(list.map((i) => [i.hash, i])).values()];
+const byCur = (list, cur) => list.filter((i) => i.currency === cur);
 
-function compare(base, other, cur) {
-  const a = new Map(uniq(byCur(base.items, cur)).map((i) => [i.hash, i]));
-  const b = new Map(uniq(byCur(other.items, cur)).map((i) => [i.hash, i]));
-  const onlyA = [...a.keys()].filter((h) => !b.has(h)).map((h) => a.get(h));
-  const onlyB = [...b.keys()].filter((h) => !a.has(h)).map((h) => b.get(h));
-  const priceDiff = [...a.keys()].filter((h) => b.has(h) && a.get(h).cost !== b.get(h).cost)
-    .map((h) => [a.get(h), b.get(h)]);
-  return { cur, countA: a.size, countB: b.size, onlyA, onlyB, priceDiff };
-}
-
-function show(cmp, nameA, nameB) {
-  const ok = !cmp.onlyA.length && !cmp.onlyB.length && !cmp.priceDiff.length;
-  console.log(
-    `  ${cmp.cur === 'dust' ? '光尘' : '银币'}: ${nameA} ${cmp.countA} 件 / ${nameB} ${cmp.countB} 件  ` +
-    (ok ? '一致 ✓' : '不一致 ✗')
-  );
-  for (const i of cmp.onlyA) console.log(`    - 仅 ${nameA}: ${i.name} (${i.hash}) ${i.cost}`);
-  for (const i of cmp.onlyB) console.log(`    - 仅 ${nameB}: ${i.name} (${i.hash}) ${i.cost}`);
-  for (const [x, y] of cmp.priceDiff) console.log(`    - 价格不同: ${x.name}  ${nameA}=${x.cost}  ${nameB}=${y.cost}`);
-  return ok;
+/** 合并各源，返回 { items, conflicts }。cost 取最大值（0 通常代表缺失或不可购买）。 */
+function unionOf(sources, cur) {
+  const map = new Map();
+  const conflicts = [];
+  for (const s of sources) {
+    if (!s) continue;
+    for (const i of uniq(byCur(s.items, cur))) {
+      const prev = map.get(i.hash);
+      if (!prev) { map.set(i.hash, { ...i, from: [s.source] }); continue; }
+      prev.from.push(s.source);
+      if (!prev.icon && i.icon) prev.icon = i.icon;
+      if (prev.cost !== i.cost) {
+        conflicts.push({ name: prev.name, hash: i.hash, a: { src: prev.from[0], cost: prev.cost }, b: { src: s.source, cost: i.cost } });
+        if (i.cost > prev.cost) prev.cost = i.cost;
+      }
+    }
+  }
+  return { items: [...map.values()], conflicts };
 }
 
 const results = await Promise.allSettled([fromShoppation(), fromReport(), fromKyber()]);
+const names = ['shoppation', 'eververse.report', 'kyberscorner'];
 const [shop, report, kyber] = results.map((r) => (r.status === 'fulfilled' ? r.value : null));
-for (const [i, r] of results.entries()) {
-  if (r.status === 'rejected') console.error(`  [失败] ${['shoppation', 'eververse.report', 'kyberscorner'][i]}: ${r.reason.message}`);
-}
-if (!shop) { console.error('主源 shoppation 不可用，终止'); process.exit(2); }
+results.forEach((r, i) => { if (r.status === 'rejected') console.error(`  [失败] ${names[i]}: ${r.reason.message}`); });
+if (!shop && !report && !kyber) { console.error('三个源全部不可用'); process.exit(2); }
 
-console.log(`shoppation      ${shop.items.length} 件  更新 ${shop.updatedAt}`);
-if (report) console.log(`eververse.report ${report.items.length} 件  快照 ${report.updatedAt}`);
-if (kyber) console.log(`kyberscorner    ${kyber.items.length} 件  日期 ${kyber.updatedAt}`);
-console.log('');
-
-let allOk = true;
-if (report) allOk = show(compare(shop, report, 'dust'), 'shoppation', 'eververse.report') && allOk;
-if (kyber) {
-  allOk = show(compare(shop, kyber, 'dust'), 'shoppation', 'kyberscorner') && allOk;
-  allOk = show(compare(shop, kyber, 'silver'), 'shoppation', 'kyberscorner') && allOk;
+console.log('各源条目:');
+for (const [i, s] of [shop, report, kyber].entries()) {
+  if (!s) continue;
+  const d = uniq(byCur(s.items, 'dust')).length, v = uniq(byCur(s.items, 'silver')).length;
+  console.log(`  ${names[i].padEnd(16)} 光尘 ${d} + 银币 ${v}   (${s.updatedAt || '-'})`);
 }
 
-const ghosts = uniq(shop.items).filter((i) => /机灵|Ghost/i.test((i.type || '') + (i.name || '')));
-console.log('\n机灵类（shoppation）:');
-for (const g of ghosts) console.log(`  ${g.currency === 'dust' ? '光尘' : '银币'} ${g.cost} | ${g.name} | ${g.type} | ${g.hash}`);
+const live = [shop, report, kyber].filter(Boolean);
+const dust = unionOf(live, 'dust');
+const silver = unionOf(live, 'silver');
+console.log(`\n合集: 光尘 ${dust.items.length} 件 / 银币 ${silver.items.length} 件`);
 
-console.log('\n结论: ' + (allOk ? '三源一致' : '存在差异，需要人工确认'));
-process.exit(allOk ? 0 : 1);
+const diffs = [];
+if (shop && report) for (const cur of ['dust']) {
+  const a = new Set(byCur(shop.items, cur).map((i) => i.hash));
+  const b = new Set(byCur(report.items, cur).map((i) => i.hash));
+  for (const h of a) if (!b.has(h)) diffs.push(`${cur}: 仅 shoppation ${shop.items.find((i) => i.hash === h).name}`);
+  for (const h of b) if (!a.has(h)) diffs.push(`${cur}: 仅 eververse.report ${report.items.find((i) => i.hash === h).name}`);
+}
+if (shop && kyber) for (const cur of ['dust', 'silver']) {
+  const a = new Map(uniq(byCur(shop.items, cur)).map((i) => [i.hash, i]));
+  const b = new Map(uniq(byCur(kyber.items, cur)).map((i) => [i.hash, i]));
+  for (const [h, i] of a) if (!b.has(h)) diffs.push(`${cur}: 仅 shoppation ${i.name} (${i.cost})`);
+  for (const [h, i] of b) if (!a.has(h)) diffs.push(`${cur}: 仅 kyberscorner ${i.name} (${i.cost})`);
+  for (const [h, i] of a) if (b.has(h) && b.get(h).cost !== i.cost) diffs.push(`${cur}: 价格不同 ${i.name}  shop=${i.cost}  kyber=${b.get(h).cost}`);
+}
+if (diffs.length) { console.log('\n差异（已按合集处理）:'); for (const d of diffs) console.log('  - ' + d); }
+else console.log('\n差异: 无');
+
+const ghosts = [...dust.items, ...silver.items].filter((i) => /Ghost/i.test((i.type || '') + (i.name || '')));
+console.log(`\n机灵类 ${ghosts.length} 件:`);
+for (const g of ghosts) {
+  console.log(`  ${g.currency === 'dust' ? '光尘' : '银币'} ${String(g.cost).padStart(5)} | ${g.name} | ${g.type} | ${g.icon ? '有图' : '无图'} | ${g.from.join('+')}`);
+}

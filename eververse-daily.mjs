@@ -1,73 +1,197 @@
-// Eververse 每日机灵邮件
+// Eververse 每日机灵邮件（三站合集）
 // 用法:
-//   node eververse-daily.mjs          -> 只生成预览（不发信）
+//   node eververse-daily.mjs          -> 只生成预览，不发信
 //   node eververse-daily.mjs --send   -> 检查状态后发送（需要 SMTP 环境变量）
+// 环境变量: SMTP_HOST/SMTP_PORT/SMTP_USER/SMTP_PASS/MAIL_TO，可选 BUNGIE_API_KEY（用于中文名）
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const STARSIDE = 'https://starside.work/rotation/eververse.json';
+const SHOP = 'https://shoppation.com/api/shop-json/destiny2';
 const REPORT = 'https://api.eververse.report/api/eververse/current';
+const KYBER = 'https://kyberscorner.com/destiny2/eververse/';
+const BUNGIE_ITEM = 'https://www.bungie.net/Platform/Destiny2/Manifest/DestinyInventoryItemDefinition/';
+const IX_HASH = '3988979188';
 
 const outDir = path.dirname(fileURLToPath(import.meta.url));
 const dataDir = path.join(outDir, 'data');
 const histDir = path.join(dataDir, 'history');
 const prevDir = path.join(dataDir, 'previews');
 const stateFile = path.join(dataDir, 'state.json');
+const cacheFile = path.join(dataDir, 'zh-cache.json');
 const logFile = path.join(dataDir, 'run.log');
 fs.mkdirSync(histDir, { recursive: true });
 fs.mkdirSync(prevDir, { recursive: true });
 
 const pad = (n) => String(n).padStart(2, '0');
-const now = new Date();
-const todayFallback = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
 const bjDate = (iso) => {
-  if (!iso) return todayFallback;
-  const d = new Date(iso);
-  const b = new Date(d.getTime() + 8 * 3600 * 1000);
+  const b = new Date(new Date(iso).getTime() + 8 * 3600 * 1000);
   return b.getUTCFullYear() + '-' + pad(b.getUTCMonth() + 1) + '-' + pad(b.getUTCDate());
 };
-const isGhost = (it) => /机灵/.test(it.type + it.name);
 const fmt = (n) => Number(n).toLocaleString('en-US');
 const log = (m) => fs.appendFileSync(logFile, '[' + new Date().toISOString() + '] ' + m + '\n', 'utf8');
 const readState = () => (fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile, 'utf8')) : {});
+const readCache = () => (fs.existsSync(cacheFile) ? JSON.parse(fs.readFileSync(cacheFile, 'utf8')) : {});
+
+const getText = async (url) => {
+  const r = await fetch(url, { cache: 'no-store', headers: { 'user-agent': 'Mozilla/5.0 (compatible; eververse-daily)' } });
+  if (!r.ok) throw new Error(url + ' -> HTTP ' + r.status);
+  return r.text();
+};
+
+async function fromShoppation() {
+  const j = JSON.parse(await getText(SHOP));
+  return {
+    source: 'shoppation',
+    updatedAt: j.updatedAt,
+    items: (j.items || [])
+      .filter((i) => /Bright Dust Offers|Silver Offers/.test(i.category || ''))
+      .map((i) => ({
+        hash: String(i.itemHash),
+        name: i.name,
+        type: i.rarity,
+        currency: i.category === 'Silver Offers' ? 'silver' : 'dust',
+        cost: Number(String(i.price).replace(/[^0-9]/g, '')),
+        icon: i.icon || '',
+      })),
+  };
+}
+
+async function fromReport() {
+  const j = JSON.parse(await getText(REPORT));
+  return {
+    source: 'eververse.report',
+    updatedAt: j.snapshotAt,
+    items: (j.sales || []).map((s) => ({
+      hash: String(s.itemHash),
+      name: s.name,
+      type: s.itemType,
+      currency: 'dust',
+      cost: s.costQuantity,
+      icon: s.iconUrl || '',
+    })),
+  };
+}
+
+async function fromKyber() {
+  const html = await getText(KYBER);
+  const re = /<a\b([^>]*data-ke-item="[^"]*"[^>]*)>/g;
+  const items = [];
+  let m;
+  while ((m = re.exec(html))) {
+    const attrs = m[1];
+    const hashM = /href="https:\/\/www\.light\.gg\/db\/items\/(\d+)\//.exec(attrs);
+    const jsonM = /data-ke-item="([^"]*)"/.exec(attrs);
+    if (!hashM || !jsonM) continue;
+    let data;
+    try { data = JSON.parse(jsonM[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&')); } catch { continue; }
+    const iconM = /<img[^>]*src="([^"]+)"/.exec(m[0]);
+    items.push({
+      hash: hashM[1],
+      name: data.name,
+      type: data.itemType,
+      currency: data.market === 'silver' ? 'silver' : 'dust',
+      cost: Number(data.cost),
+      icon: iconM ? iconM[1].replace(/&#038;/g, '&') : '',
+    });
+  }
+  return { source: 'kyberscorner', updatedAt: null, items };
+}
+
+const uniq = (list) => [...new Map(list.map((i) => [i.hash, i])).values()];
+const byCur = (list, cur) => list.filter((i) => i.currency === cur);
+
+function unionOf(sources, cur) {
+  const map = new Map();
+  for (const s of sources) {
+    if (!s) continue;
+    for (const i of uniq(byCur(s.items, cur))) {
+      const prev = map.get(i.hash);
+      if (!prev) { map.set(i.hash, { ...i, from: [s.source] }); continue; }
+      prev.from.push(s.source);
+      if (!prev.icon && i.icon) prev.icon = i.icon;
+      if (i.cost > prev.cost) prev.cost = i.cost;
+    }
+  }
+  return [...map.values()];
+}
+
+const isGhost = (i) => /Ghost Shell|Ghost Projection/i.test(i.type || '');
+const TYPE_ZH = { 'Ghost Shell': '机灵外壳', 'Ghost Projection': '机灵投影' };
+const typeLabel = (i) => TYPE_ZH[i.type] || i.type;
+
+async function zhNames(hashes) {
+  const key = process.env.BUNGIE_API_KEY;
+  const cache = readCache();
+  const warning = key ? '' : '未配置 BUNGIE_API_KEY，跳过中文名';
+  if (!key) return { names: cache, warning };
+  for (const h of hashes.filter((x) => !cache[x])) {
+    try {
+      const r = await fetch(BUNGIE_ITEM + h + '/?lc=zh-chs', { headers: { 'X-API-Key': key } });
+      const j = await r.json();
+      const n = j.Response && j.Response.displayProperties ? j.Response.displayProperties.name : '';
+      if (n) cache[h] = n;
+    } catch (e) { /* 单件失败不影响整体 */ }
+  }
+  fs.writeFileSync(cacheFile, JSON.stringify(cache, null, 2), 'utf8');
+  return { names: cache, warning };
+}
 
 async function main() {
-  const data = await (await fetch(STARSIDE)).json();
-  const items = data.items || [];
-  const today = bjDate(data.cycleStart);
-  const ghosts = items.filter(isGhost);
+  const now = new Date();
+  const cycleStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 17, 0, 0));
+  if (cycleStart > now) cycleStart.setUTCDate(cycleStart.getUTCDate() - 1);
+  const today = bjDate(cycleStart.toISOString());
 
-  let checkNote = '';
-  try {
-    const report = await (await fetch(REPORT)).json();
-    const sDust = new Set(items.filter((x) => x.currency === 'dust').map((x) => String(x.hash)));
-    const rDust = new Set(report.sales.map((x) => String(x.itemHash)));
-    const overlap = [...sDust].filter((h) => rDust.has(h)).length;
-    if (sDust.size !== rDust.size || overlap !== sDust.size) {
-      checkNote = '⚠️ 数据源不一致：starside 光尘 ' + sDust.size + ' 件 / eververse.report ' + rDust.size + ' 件';
+  const loaded = await Promise.allSettled([fromShoppation(), fromReport(), fromKyber()]);
+  const sources = loaded.filter((r) => r.status === 'fulfilled').map((r) => r.value);
+  for (const r of loaded) if (r.status === 'rejected') console.error('source failed:', r.reason.message);
+  if (!sources.length) throw new Error('三个数据源全部不可用');
+
+  const anchor = sources.find((s) => s.source === 'shoppation');
+  if (anchor && anchor.updatedAt) {
+    const ageMin = (now - new Date(anchor.updatedAt)) / 60000;
+    const lagMin = (cycleStart - new Date(anchor.updatedAt)) / 60000;
+    if (lagMin > 120 || ageMin > 36 * 60) {
+      console.log('SKIP: 数据未随本周期刷新（shoppation updatedAt=' + anchor.updatedAt + '）');
+      log('STALE ' + today + ' anchor=' + anchor.updatedAt);
+      return;
     }
-  } catch (e) {
-    checkNote = '⚠️ 交叉校验失败：' + e.message;
   }
 
-  const dust = ghosts.filter((g) => g.currency === 'dust');
-  const silver = ghosts.filter((g) => g.currency === 'silver');
-  const line = (g) => '• ' + g.name + '（' + g.type + '）— ' + fmt(g.cost);
+  const dust = unionOf(sources, 'dust');
+  const silver = unionOf(sources, 'silver');
+  const ghostsDust = dust.filter(isGhost);
+  const ghostsSilver = silver.filter(isGhost);
+  const allGhosts = [...ghostsDust, ...ghostsSilver];
+
+  const { names, warning } = await zhNames(allGhosts.map((g) => g.hash));
+  for (const g of allGhosts) g.zh = names[g.hash] || '';
+
+  const counts = sources.map((s) => s.source + '(光尘' + uniq(byCur(s.items, 'dust')).length + '/银币' + uniq(byCur(s.items, 'silver')).length + ')');
+  const unionNote = '数据源：' + counts.join(' + ') + '，取并集';
+
+  const line = (g) => '• ' + (g.zh ? g.zh + '（' + g.name + '）' : g.name) + ' — ' + typeLabel(g) + ' — ' + fmt(g.cost);
   const bodyText =
     '【命运2】今日机灵 · ' + today + '\n\n' +
-    '光尘（Bright Dust）\n' + (dust.length ? dust.map(line).join('\n') : '今天没有') + '\n\n' +
-    '银币（Silver）\n' + (silver.length ? silver.map(line).join('\n') : '今天没有') + '\n' +
-    (checkNote ? '\n' + checkNote + '\n' : '') +
-    '\n数据更新：' + (data.updatedAt || '未知') + '\n来源：starside.work';
+    '光尘（Bright Dust）\n' + (ghostsDust.length ? ghostsDust.map(line).join('\n') : '今天没有') + '\n\n' +
+    '银币（Silver）\n' + (ghostsSilver.length ? ghostsSilver.map(line).join('\n') : '今天没有') + '\n\n' +
+    unionNote + '\n' +
+    (warning ? warning + '\n' : '');
 
+  const iconCell = (g) => g.icon
+    ? '<img src="' + g.icon + '" width="48" height="48" style="border-radius:6px;display:block">'
+    : '';
   const htmlRow = (g) =>
-    '<tr><td style="padding:8px 12px;border-bottom:1px solid #eee">' +
-    '<a href="' + g.icon + '"><img src="' + g.icon + '" width="42" height="42" style="vertical-align:middle;border-radius:4px"></a></td>' +
-    '<td style="padding:8px 12px;border-bottom:1px solid #eee"><b>' + g.name + '</b><br><span style="color:#888;font-size:12px">' + g.type + '</span></td>' +
-    '<td style="padding:8px 12px;border-bottom:1px solid #eee;text-align:right;white-space:nowrap">' + fmt(g.cost) + '</td></tr>';
+    '<tr>' +
+    '<td style="padding:8px 10px;border-bottom:1px solid #eee;width:56px">' + iconCell(g) + '</td>' +
+    '<td style="padding:8px 10px;border-bottom:1px solid #eee"><b>' + (g.zh || g.name) + '</b>' +
+    (g.zh ? '<br><span style="color:#888;font-size:12px">' + g.name + '</span>' : '') +
+    '<br><span style="color:#aaa;font-size:12px">' + typeLabel(g) + '</span></td>' +
+    '<td style="padding:8px 10px;border-bottom:1px solid #eee;text-align:right;white-space:nowrap"><b>' + fmt(g.cost) + '</b></td>' +
+    '</tr>';
   const section = (title, list, color) =>
-    '<h3 style="margin:20px 0 8px;color:' + color + '">' + title + '</h3>' +
+    '<h3 style="margin:22px 0 8px;color:' + color + '">' + title + '</h3>' +
     (list.length
       ? '<table style="border-collapse:collapse;width:100%">' + list.map(htmlRow).join('') + '</table>'
       : '<p style="color:#888">今天没有</p>');
@@ -75,13 +199,12 @@ async function main() {
     '<div style="font-family:-apple-system,Segoe UI,Microsoft YaHei,sans-serif;max-width:600px;margin:0 auto;color:#222">' +
     '<h2 style="margin:0 0 4px">【命运2】今日机灵</h2>' +
     '<p style="color:#888;margin:0 0 12px">' + today + ' · Eververse</p>' +
-    section('光尘（Bright Dust）', dust, '#c98a00') +
-    section('银币（Silver）', silver, '#2f6fdb') +
-    (checkNote ? '<p style="color:#c00;font-size:13px">' + checkNote + '</p>' : '') +
-    '<p style="color:#aaa;font-size:12px;margin-top:20px">数据更新：' + (data.updatedAt || '未知') + ' · 来源 starside.work</p>' +
+    section('光尘（Bright Dust）', ghostsDust, '#c98a00') +
+    section('银币（Silver）', ghostsSilver, '#2f6fdb') +
+    '<p style="color:#bbb;font-size:12px;margin-top:22px">' + unionNote + '</p>' +
     '</div>';
 
-  fs.writeFileSync(path.join(histDir, today + '.json'), JSON.stringify(data, null, 2), 'utf8');
+  fs.writeFileSync(path.join(histDir, today + '.json'), JSON.stringify({ cycleStart, sources: counts, dust, silver, ghosts: allGhosts }, null, 2), 'utf8');
   const previewTxt = path.join(prevDir, 'preview-' + today + '.txt');
   const previewHtml = path.join(prevDir, 'preview-' + today + '.html');
   fs.writeFileSync(previewTxt, bodyText, 'utf8');
@@ -91,61 +214,55 @@ async function main() {
   if (!process.argv.includes('--send')) return;
 
   const state = readState();
-  const cycleAgeH = (Date.now() - new Date(data.cycleStart).getTime()) / 3600000;
-  if (!Number.isFinite(cycleAgeH) || cycleAgeH > 36) {
-    console.log('SKIP: 数据过旧（cycleStart=' + data.cycleStart + '，' + cycleAgeH.toFixed(1) + ' 小时前），不发送');
-    log('STALE ' + today + ' cycleAge=' + cycleAgeH.toFixed(1) + 'h');
-    return;
-  }
   if (state.lastSentCycle === today) {
-    console.log('SKIP: ' + today + ' 已发送过（' + (state.lastSentAt || '') + '），不再重复发送');
+    console.log('SKIP: ' + today + ' 已发送过，不重复发送');
     log('SKIP ' + today + ' already sent');
-    return;
+  } else {
+    await send('【命运2】今日机灵 · ' + today, bodyText, bodyHtml);
+    state.lastSentCycle = today;
+    state.lastSentAt = new Date().toISOString();
+    fs.writeFileSync(stateFile, JSON.stringify(state, null, 2), 'utf8');
+    log('SENT ' + today);
   }
 
+  const ix = allGhosts.find((g) => g.hash === IX_HASH);
+  if (ix && state.ixAlertedCycle !== today) {
+    const ixName = ix.zh || 'IX Shell';
+    const ixText = '【命运2】IX Shell 上架提醒 · ' + today + '\n\n' +
+      ixName + '（IX Shell）— ' + ix.type + ' — ' + fmt(ix.cost) + '（' + (ix.currency === 'dust' ? '光尘' : '银币') + '）\n\n' +
+      '机灵外壳，轮换结束时间以游戏内为准。';
+    const ixHtml = '<div style="font-family:-apple-system,Segoe UI,Microsoft YaHei,sans-serif;max-width:520px;margin:0 auto">' +
+      '<h2 style="color:#c98a00">⭐ IX Shell 上架了</h2>' +
+      '<p style="color:#888">' + today + '</p>' +
+      '<table style="border-collapse:collapse"><tr>' +
+      '<td style="padding:10px">' + (ix.icon ? '<img src="' + ix.icon + '" width="72" height="72" style="border-radius:8px">' : '') + '</td>' +
+      '<td style="padding:10px"><b style="font-size:18px">' + ixName + '</b><br><span style="color:#888">IX Shell · ' + ix.type + '</span><br><b>' + fmt(ix.cost) + '</b> ' + (ix.currency === 'dust' ? '光尘' : '银币') + '</td>' +
+      '</tr></table></div>';
+    await send('⭐ IX Shell 上架 · ' + today, ixText, ixHtml);
+    state.ixAlertedCycle = today;
+    fs.writeFileSync(stateFile, JSON.stringify(state, null, 2), 'utf8');
+    log('IX ALERT ' + today);
+  }
+
+  fs.rmSync(previewTxt, { force: true });
+  fs.rmSync(previewHtml, { force: true });
+  console.log('done');
+}
+
+async function send(subject, text, html) {
   const { SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, MAIL_TO } = process.env;
   if (!SMTP_HOST || !SMTP_USER || !SMTP_PASS || !MAIL_TO) throw new Error('缺少 SMTP 环境变量');
-  const nodemailer = await import('nodemailer');
-  const transporter = nodemailer.default.createTransport({
+  const nodemailer = (await import('nodemailer')).default;
+  const transporter = nodemailer.createTransport({
     host: SMTP_HOST,
     port: Number(SMTP_PORT || 465),
     secure: Number(SMTP_PORT || 465) === 465,
     auth: { user: SMTP_USER, pass: SMTP_PASS },
   });
-
-  let info;
-  try {
-    info = await transporter.sendMail({
-      from: '"Eververse 日报" <' + SMTP_USER + '>',
-      to: MAIL_TO,
-      subject: '【命运2】今日机灵 · ' + today,
-      text: bodyText,
-      html: bodyHtml,
-    });
-  } catch (e) {
-    log('SEND FAIL ' + today + ' ' + e.message);
-    throw e;
-  }
-
-  const accepted = info.accepted || [];
-  const rejected = info.rejected || [];
-  const ok = accepted.length > 0 && rejected.length === 0 && String(info.response || '').startsWith('250');
-  if (!ok) {
-    log('SEND UNCONFIRMED ' + today + ' accepted=' + JSON.stringify(accepted) + ' rejected=' + JSON.stringify(rejected) + ' response=' + info.response);
-    throw new Error('SMTP 未确认发送: ' + JSON.stringify({ accepted, rejected, response: info.response }));
-  }
-
-  fs.writeFileSync(stateFile, JSON.stringify({
-    lastSentCycle: today,
-    lastSentAt: new Date().toISOString(),
-    lastResponse: info.response,
-    lastMessageId: info.messageId,
-  }, null, 2), 'utf8');
-  log('SENT ' + today + ' to ' + MAIL_TO + ' response=' + info.response);
-  console.log('mail sent to ' + MAIL_TO + ' (' + info.response + ')');
-  fs.unlinkSync(previewTxt);
-  fs.unlinkSync(previewHtml);
-  console.log('previews removed (history kept)');
+  const info = await transporter.sendMail({ from: '"Eververse 日报" <' + SMTP_USER + '>', to: MAIL_TO, subject, text, html });
+  const ok = (info.accepted || []).length > 0 && (info.rejected || []).length === 0 && String(info.response || '').startsWith('250');
+  if (!ok) throw new Error('SMTP 未确认发送: ' + JSON.stringify({ accepted: info.accepted, rejected: info.rejected, response: info.response }));
+  console.log('mail sent: ' + subject + ' (' + info.response + ')');
 }
 
 main().catch((e) => { console.error('ERROR', e); process.exit(1); });

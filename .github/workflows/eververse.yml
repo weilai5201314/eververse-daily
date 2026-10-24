@@ -32,6 +32,7 @@ jobs:
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_PASS: ${{ secrets.SMTP_PASS }}
           MAIL_TO:   ${{ secrets.MAIL_TO }}
+          BUNGIE_API_KEY: ${{ secrets.BUNGIE_API_KEY }}   # 只用于查中文名
 
       - name: Persist state / history
         run: |

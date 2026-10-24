@@ -4,8 +4,19 @@
 
 ## 数据源
 
-- 主源：[starside.work](https://starside.work/rotation/eververse.json)（中文、光尘+银币、每天 01:03 前后更新）
-- 校验：[eververse.report](https://api.eververse.report/api/eververse/current)（只覆盖光尘，hash 对不上会在邮件里加 ⚠️）
+三个站点取**并集**，按 itemHash 去重，缺一件也不会漏发：
+
+| 源 | 覆盖 | 形式 |
+| --- | --- | --- |
+| [shoppation.com](https://shoppation.com/api/shop-json/destiny2) | 光尘 + 银币 | JSON |
+| [eververse.report](https://api.eververse.report/api/eververse/current) | 仅光尘 | JSON |
+| [kyberscorner.com](https://kyberscorner.com/destiny2/eververse/) | 光尘 + 银币 | HTML |
+
+中文名不靠这三个站，而是用 itemHash 查 Bungie 官方清单
+（`/Platform/Destiny2/Manifest/DestinyInventoryItemDefinition/<hash>/?lc=zh-chs`），
+只需 API Key，不需要用户 OAuth；每天只查机灵那几件，结果缓存在 `data/zh-cache.json`。
+
+`IX Shell`（hash `3988979188`）单独处理：一旦出现在货架上，除日报外再发一封提醒邮件。
 
 ## 运行方式
 
@@ -31,6 +42,7 @@ Settings → Secrets and variables → Actions：
 | `SMTP_USER` | 发件邮箱 |
 | `SMTP_PASS` | QQ 邮箱授权码（不是登录密码） |
 | `MAIL_TO` | 收件邮箱，多个用逗号分隔 |
+| `BUNGIE_API_KEY` | Bungie 应用页的 API 密钥，只用于查中文名 |
 
 ## 手动触发
 
@@ -39,9 +51,11 @@ Actions → `eververse-daily` → Run workflow。
 ## 目录
 
 ```
-eververse-daily.mjs          主脚本
-data/state.json              去重状态（当天发过就不再发）
+eververse-daily.mjs          主脚本（抓取 → 并集 → 中文名 → 发信）
+verify-sources.mjs           三源交叉校验，单独跑：node verify-sources.mjs
+data/state.json              去重状态（当天发过就不再发；IX 提醒单独记）
+data/zh-cache.json           itemHash → 中文名 缓存
 data/run.log                 运行日志
-data/history/YYYY-MM-DD.json 每日原始数据快照
+data/history/YYYY-MM-DD.json 每日数据快照
 .github/workflows/eververse.yml
 ```
