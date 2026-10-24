@@ -1,4 +1,5 @@
 node_modules/
 .idea/
+.secrets/
 data/previews/
 data/run.log
