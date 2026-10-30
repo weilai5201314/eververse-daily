@@ -1,7 +1,13 @@
 name: eververse-daily
 
 on:
-  workflow_dispatch:         # 允许手动触发测试
+  workflow_dispatch:         # 允许手动触发
+    inputs:
+      mode:
+        description: 'normal = 正常（当天已发会 SKIP）；test = 强制发一封测试信，不动 state'
+        type: choice
+        options: [normal, test]
+        default: normal
 
 permissions:
   contents: write            # 需要把 state.json 提交回仓库
@@ -25,7 +31,12 @@ jobs:
         run: npm ci --no-audit --no-fund
 
       - name: Run
-        run: node eververse-daily.mjs --send
+        run: |
+          if [ "${{ github.event.inputs.mode }}" = "test" ]; then
+            node eververse-daily.mjs --send --test
+          else
+            node eververse-daily.mjs --send
+          fi
         env:
           SMTP_HOST: ${{ secrets.SMTP_HOST }}
           SMTP_PORT: ${{ secrets.SMTP_PORT }}

@@ -240,6 +240,17 @@ async function main() {
   if (!process.argv.includes('--send')) return;
 
   const state = readState();
+
+  // --test：只发一封测试信，不写 state、不发 IX 提醒，明天的定时照常发。
+  if (process.argv.includes('--test')) {
+    await send('【命运2】今日机灵 · ' + today + '（测试）', bodyText, bodyHtml);
+    log('TEST ' + today);
+    fs.rmSync(previewTxt, { force: true });
+    fs.rmSync(previewHtml, { force: true });
+    console.log('test mail sent, state untouched');
+    return;
+  }
+
   if (state.lastSentCycle === today) {
     console.log('SKIP: ' + today + ' 已发送过，不重复发送');
     log('SKIP ' + today + ' already sent');
