@@ -33,8 +33,15 @@ const log = (m) => fs.appendFileSync(logFile, '[' + new Date().toISOString() + '
 const readState = () => (fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile, 'utf8')) : {});
 const readCache = () => (fs.existsSync(cacheFile) ? JSON.parse(fs.readFileSync(cacheFile, 'utf8')) : {});
 
+// 单个请求 20 秒上限：源吊死时只让那一个源失败，不要拖到 workflow 的 10 分钟上限把整轮 cancel 掉。
+const FETCH_TIMEOUT_MS = 20000;
+
 const getText = async (url) => {
-  const r = await fetch(url, { cache: 'no-store', headers: { 'user-agent': 'Mozilla/5.0 (compatible; eververse-daily)' } });
+  const r = await fetch(url, {
+    cache: 'no-store',
+    headers: { 'user-agent': 'Mozilla/5.0 (compatible; eververse-daily)' },
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+  });
   if (!r.ok) throw new Error(url + ' -> HTTP ' + r.status);
   return r.text();
 };
@@ -127,7 +134,7 @@ async function zhNames(hashes) {
   if (!key) return { names: cache, warning };
   for (const h of hashes.filter((x) => !cache[x])) {
     try {
-      const r = await fetch(BUNGIE_ITEM + h + '/?lc=zh-chs', { headers: { 'X-API-Key': key } });
+      const r = await fetch(BUNGIE_ITEM + h + '/?lc=zh-chs', { headers: { 'X-API-Key': key }, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
       const j = await r.json();
       const n = j.Response && j.Response.displayProperties ? j.Response.displayProperties.name : '';
       if (n) cache[h] = n;
