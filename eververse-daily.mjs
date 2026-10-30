@@ -159,17 +159,23 @@ async function main() {
     }
   }
 
-  // kyberscorner 在换档后 30~60 分钟内仍显示上一档（2026-10-31 实测），
-  // 直接并集会把昨天的机灵混进今天的邮件。与主源完全无重合时判为过期快照，整源丢弃。
-  const kyber = sources.find((s) => s.source === 'kyberscorner');
-  if (kyber) {
-    const ref = new Set(sources.filter((s) => s.source !== 'kyberscorner').flatMap((s) => s.items.map((i) => i.hash)));
-    const own = uniq(kyber.items);
-    const hit = own.filter((i) => ref.has(i.hash)).length;
-    if (ref.size && own.length && hit / own.length < 0.5) {
-      console.warn('kyberscorner 判定为过期快照（与主源重合 ' + hit + '/' + own.length + '），本轮回退为双源');
-      log('STALE-SRC kyberscorner ' + today + ' overlap=' + hit + '/' + own.length);
-      sources.splice(sources.indexOf(kyber), 1);
+  // 换档后各源刷新有先后：kyberscorner 会滞后 30~60 分钟整页显示上一档（2026-10-31 实测），
+  // eververse.report 是整点快照也可能慢一拍。直接取并集会把昨天的机灵混进今天的邮件。
+  // 规则：以带时间戳且最新的源为锚点，其他源与锚点重合度 < 50% 判为过期快照，整源丢弃。
+  const tsOf = (s) => (s.updatedAt ? new Date(s.updatedAt).getTime() : 0);
+  const anchorSrc = sources.filter((s) => tsOf(s) > 0).sort((a, b) => tsOf(b) - tsOf(a))[0];
+  if (anchorSrc) {
+    const ref = new Set(anchorSrc.items.map((i) => i.hash));
+    for (const s of sources.slice()) {
+      if (s === anchorSrc || !ref.size) continue;
+      const own = uniq(s.items);
+      if (!own.length) continue;
+      const hit = own.filter((i) => ref.has(i.hash)).length;
+      if (hit / own.length < 0.5) {
+        console.warn(s.source + ' 判定为过期快照（与 ' + anchorSrc.source + ' 重合 ' + hit + '/' + own.length + '），本轮丢弃该源');
+        log('STALE-SRC ' + s.source + ' ' + today + ' overlap=' + hit + '/' + own.length + ' ref=' + anchorSrc.source);
+        sources.splice(sources.indexOf(s), 1);
+      }
     }
   }
 
