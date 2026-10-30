@@ -129,6 +129,16 @@ if (shop && kyber) for (const cur of ['dust', 'silver']) {
 if (diffs.length) { console.log('\n差异（已按合集处理）:'); for (const d of diffs) console.log('  - ' + d); }
 else console.log('\n差异: 无');
 
+// kyberscorner 换档后会滞后 30~60 分钟，此时整页还是上一档：与主源完全无重合即判过期
+if (kyber && (shop || report)) {
+  const ref = new Set([...(shop ? shop.items : []), ...(report ? report.items : [])].map((i) => i.hash));
+  const own = uniq(kyber.items);
+  const hit = own.filter((i) => ref.has(i.hash)).length;
+  if (ref.size && own.length && hit / own.length < 0.5) {
+    console.log(`\n⚠ kyberscorner 疑似过期快照（与主源重合 ${hit}/${own.length}），主流程会自动丢弃该源`);
+  }
+}
+
 const ghosts = [...dust.items, ...silver.items].filter((i) => /Ghost/i.test((i.type || '') + (i.name || '')));
 console.log(`\n机灵类 ${ghosts.length} 件:`);
 for (const g of ghosts) {

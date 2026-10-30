@@ -159,6 +159,20 @@ async function main() {
     }
   }
 
+  // kyberscorner 在换档后 30~60 分钟内仍显示上一档（2026-10-31 实测），
+  // 直接并集会把昨天的机灵混进今天的邮件。与主源完全无重合时判为过期快照，整源丢弃。
+  const kyber = sources.find((s) => s.source === 'kyberscorner');
+  if (kyber) {
+    const ref = new Set(sources.filter((s) => s.source !== 'kyberscorner').flatMap((s) => s.items.map((i) => i.hash)));
+    const own = uniq(kyber.items);
+    const hit = own.filter((i) => ref.has(i.hash)).length;
+    if (ref.size && own.length && hit / own.length < 0.5) {
+      console.warn('kyberscorner 判定为过期快照（与主源重合 ' + hit + '/' + own.length + '），本轮回退为双源');
+      log('STALE-SRC kyberscorner ' + today + ' overlap=' + hit + '/' + own.length);
+      sources.splice(sources.indexOf(kyber), 1);
+    }
+  }
+
   const dust = unionOf(sources, 'dust');
   const silver = unionOf(sources, 'silver');
   const ghostsDust = dust.filter(isGhost);
