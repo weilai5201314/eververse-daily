@@ -159,15 +159,21 @@ async function main() {
     }
   }
 
-  // 换档后各源刷新有先后：kyberscorner 会滞后 30~60 分钟整页显示上一档（2026-10-31 实测），
-  // eververse.report 是整点快照也可能慢一拍。直接取并集会把昨天的机灵混进今天的邮件。
-  // 规则：以带时间戳且最新的源为锚点，其他源与锚点重合度 < 50% 判为过期快照，整源丢弃。
-  const tsOf = (s) => (s.updatedAt ? new Date(s.updatedAt).getTime() : 0);
-  const anchorSrc = sources.filter((s) => tsOf(s) > 0).sort((a, b) => tsOf(b) - tsOf(a))[0];
-  if (anchorSrc) {
+  // 换档后各源刷新有先后：kyberscorner 会滞后 30~60 分钟整页仍是上一档（2026-10-31 实测），
+  // eververse.report 的整点快照也可能慢一拍。直接取并集会把昨天的机灵混进今天的邮件。
+  // 规则：多数表决挑锚点（与最多其他源重合 >= 50% 的那个源），再丢掉与锚点重合 < 50% 的源。
+  // 不用单纯比时间戳：report 可能时间新、内容旧，那样会把唯一覆盖银币的 shoppation 误杀。
+  const overlapRatio = (a, b) => {
+    const bs = new Set(b.items.map((i) => i.hash));
+    const own = uniq(a.items);
+    return own.length ? own.filter((i) => bs.has(i.hash)).length / own.length : 0;
+  };
+  if (sources.length > 1) {
+    const support = sources.map((s) => sources.filter((o) => o !== s && overlapRatio(s, o) >= 0.5).length);
+    const anchorSrc = sources[support.indexOf(Math.max(...support))];
     const ref = new Set(anchorSrc.items.map((i) => i.hash));
     for (const s of sources.slice()) {
-      if (s === anchorSrc || !ref.size) continue;
+      if (s === anchorSrc) continue;
       const own = uniq(s.items);
       if (!own.length) continue;
       const hit = own.filter((i) => ref.has(i.hash)).length;
