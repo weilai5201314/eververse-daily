@@ -2,7 +2,8 @@
 // 用法:
 //   node eververse-daily.mjs          -> 只生成预览，不发信
 //   node eververse-daily.mjs --send   -> 检查状态后发送（需要 SMTP 环境变量）
-// 环境变量: SMTP_HOST/SMTP_PORT/SMTP_USER/SMTP_PASS/MAIL_TO，可选 BUNGIE_API_KEY（用于中文名）
+// 环境变量: SMTP_HOST/SMTP_PORT/SMTP_USER/SMTP_PASS/MAIL_TO
+// 可选变量: BUNGIE_API_KEY（用于中文名）、WATCH_ITEM_HASH（默认 IX Shell，填 none 关闭）、WATCH_ITEM_NAME
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -11,7 +12,11 @@ const SHOP = 'https://shoppation.com/api/shop-json/destiny2';
 const REPORT = 'https://api.eververse.report/api/eververse/current';
 const KYBER = 'https://kyberscorner.com/destiny2/eververse/';
 const BUNGIE_ITEM = 'https://www.bungie.net/Platform/Destiny2/Manifest/DestinyInventoryItemDefinition/';
-const IX_HASH = '3988979188';
+const USER_AGENT = 'eververse-daily/1.0 (+https://github.com/weilai5201314/eververse-daily)';
+
+const rawWatchHash = (process.env.WATCH_ITEM_HASH ?? '').trim();
+const WATCH_HASH = /^none$/i.test(rawWatchHash) ? '' : (rawWatchHash || '3988979188');
+const WATCH_NAME = (process.env.WATCH_ITEM_NAME || '').trim() || 'IX Shell';
 
 const outDir = path.dirname(fileURLToPath(import.meta.url));
 const dataDir = path.join(outDir, 'data');
@@ -30,8 +35,22 @@ const bjDate = (iso) => {
 };
 const fmt = (n) => Number(n).toLocaleString('en-US');
 const log = (m) => fs.appendFileSync(logFile, '[' + new Date().toISOString() + '] ' + m + '\n', 'utf8');
-const readState = () => (fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile, 'utf8')) : {});
-const readCache = () => (fs.existsSync(cacheFile) ? JSON.parse(fs.readFileSync(cacheFile, 'utf8')) : {});
+const readJson = (file) => {
+  if (!fs.existsSync(file)) return {};
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return {}; }
+};
+const readState = () => readJson(stateFile);
+const readCache = () => readJson(cacheFile);
+
+// 对日志和异常消息中的邮箱地址做脱敏，防止在公开仓库 Actions 日志中泄露收发件人地址
+const redact = (s) => String(s ?? '').replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '***@***');
+const escHtml = (s) => String(s ?? '')
+  .replace(/&/g, '&amp;')
+  .replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;')
+  .replace(/'/g, '&#39;');
+const safeUrl = (u) => (typeof u === 'string' && /^https:\/\//i.test(u) ? escHtml(u) : '');
 
 // 单个请求 20 秒上限：源吊死时只让那一个源失败，不要拖到 workflow 的 10 分钟上限把整轮 cancel 掉。
 const FETCH_TIMEOUT_MS = 20000;
@@ -39,7 +58,7 @@ const FETCH_TIMEOUT_MS = 20000;
 const getText = async (url) => {
   const r = await fetch(url, {
     cache: 'no-store',
-    headers: { 'user-agent': 'Mozilla/5.0 (compatible; eververse-daily)' },
+    headers: { 'user-agent': USER_AGENT },
     signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   });
   if (!r.ok) throw new Error(url + ' -> HTTP ' + r.status);
@@ -134,11 +153,14 @@ async function zhNames(hashes) {
   if (!key) return { names: cache, warning };
   for (const h of hashes.filter((x) => !cache[x])) {
     try {
-      const r = await fetch(BUNGIE_ITEM + h + '/?lc=zh-chs', { headers: { 'X-API-Key': key }, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
+      const r = await fetch(BUNGIE_ITEM + h + '/?lc=zh-chs', {
+        headers: { 'X-API-Key': key, 'user-agent': USER_AGENT },
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      });
       const j = await r.json();
       const n = j.Response && j.Response.displayProperties ? j.Response.displayProperties.name : '';
       if (n) cache[h] = n;
-    } catch (e) { /* 单件失败不影响整体 */ }
+    } catch { /* 单件失败不影响整体 */ }
   }
   fs.writeFileSync(cacheFile, JSON.stringify(cache, null, 2), 'utf8');
   return { names: cache, warning };
@@ -150,9 +172,16 @@ async function main() {
   if (cycleStart > now) cycleStart.setUTCDate(cycleStart.getUTCDate() - 1);
   const today = bjDate(cycleStart.toISOString());
 
+  const sourceNames = ['shoppation', 'eververse.report', 'kyberscorner'];
   const loaded = await Promise.allSettled([fromShoppation(), fromReport(), fromKyber()]);
   const sources = loaded.filter((r) => r.status === 'fulfilled').map((r) => r.value);
-  for (const r of loaded) if (r.status === 'rejected') console.error('source failed:', r.reason.message);
+  loaded.forEach((r, idx) => {
+    if (r.status === 'rejected') {
+      const msg = r.reason && r.reason.message ? r.reason.message : r.reason;
+      const cause = r.reason && r.reason.cause && (r.reason.cause.code || r.reason.cause.message);
+      console.error('source failed (' + sourceNames[idx] + '):', redact(msg) + (cause ? ' (' + redact(cause) + ')' : ''));
+    }
+  });
   if (!sources.length) throw new Error('三个数据源全部不可用');
 
   const anchor = sources.find((s) => s.source === 'shoppation');
@@ -166,7 +195,7 @@ async function main() {
     }
   }
 
-  // 换档后各源刷新有先后：kyberscorner 会滞后 30~60 分钟整页仍是上一档（2026-10-31 实测），
+  // 换档后各源刷新有先后：kyberscorner 会滞后 30~60 分钟整页仍是上一档，
   // eververse.report 的整点快照也可能慢一拍。直接取并集会把昨天的机灵混进今天的邮件。
   // 规则：多数表决挑锚点（与最多其他源重合 >= 50% 的那个源），再丢掉与锚点重合 < 50% 的源。
   // 不用单纯比时间戳：report 可能时间新、内容旧，那样会把唯一覆盖银币的 shoppation 误杀。
@@ -212,29 +241,30 @@ async function main() {
     unionNote + '\n' +
     (warning ? warning + '\n' : '');
 
-  const iconCell = (g) => g.icon
-    ? '<img src="' + g.icon + '" width="48" height="48" style="border-radius:6px;display:block">'
-    : '';
+  const iconCell = (g) => {
+    const url = safeUrl(g.icon);
+    return url ? '<img src="' + url + '" width="48" height="48" style="border-radius:6px;display:block">' : '';
+  };
   const htmlRow = (g) =>
     '<tr>' +
     '<td style="padding:8px 10px;border-bottom:1px solid #eee;width:56px">' + iconCell(g) + '</td>' +
-    '<td style="padding:8px 10px;border-bottom:1px solid #eee"><b>' + (g.zh || g.name) + '</b>' +
-    (g.zh ? '<br><span style="color:#888;font-size:12px">' + g.name + '</span>' : '') +
-    '<br><span style="color:#aaa;font-size:12px">' + typeLabel(g) + '</span></td>' +
-    '<td style="padding:8px 10px;border-bottom:1px solid #eee;text-align:right;white-space:nowrap"><b>' + fmt(g.cost) + '</b></td>' +
+    '<td style="padding:8px 10px;border-bottom:1px solid #eee"><b>' + escHtml(g.zh || g.name) + '</b>' +
+    (g.zh ? '<br><span style="color:#888;font-size:12px">' + escHtml(g.name) + '</span>' : '') +
+    '<br><span style="color:#aaa;font-size:12px">' + escHtml(typeLabel(g)) + '</span></td>' +
+    '<td style="padding:8px 10px;border-bottom:1px solid #eee;text-align:right;white-space:nowrap"><b>' + escHtml(fmt(g.cost)) + '</b></td>' +
     '</tr>';
   const section = (title, list, color) =>
-    '<h3 style="margin:22px 0 8px;color:' + color + '">' + title + '</h3>' +
+    '<h3 style="margin:22px 0 8px;color:' + color + '">' + escHtml(title) + '</h3>' +
     (list.length
       ? '<table style="border-collapse:collapse;width:100%">' + list.map(htmlRow).join('') + '</table>'
       : '<p style="color:#888">今天没有</p>');
   const bodyHtml =
     '<div style="font-family:-apple-system,Segoe UI,Microsoft YaHei,sans-serif;max-width:600px;margin:0 auto;color:#222">' +
     '<h2 style="margin:0 0 4px">【命运2】今日机灵</h2>' +
-    '<p style="color:#888;margin:0 0 12px">' + today + ' · Eververse</p>' +
+    '<p style="color:#888;margin:0 0 12px">' + escHtml(today) + ' · Eververse</p>' +
     section('光尘（Bright Dust）', ghostsDust, '#c98a00') +
     section('银币（Silver）', ghostsSilver, '#2f6fdb') +
-    '<p style="color:#bbb;font-size:12px;margin-top:22px">' + unionNote + '</p>' +
+    '<p style="color:#bbb;font-size:12px;margin-top:22px">' + escHtml(unionNote) + '</p>' +
     '</div>';
 
   fs.writeFileSync(path.join(histDir, today + '.json'), JSON.stringify({ cycleStart, sources: counts, dust, silver, ghosts: allGhosts }, null, 2), 'utf8');
@@ -248,7 +278,7 @@ async function main() {
 
   const state = readState();
 
-  // --test：只发一封测试信，不写 state、不发 IX 提醒，明天的定时照常发。
+  // --test：只发一封测试信，不写 state、不发关注商品提醒，明天的定时照常发。
   if (process.argv.includes('--test')) {
     await send('【命运2】今日机灵 · ' + today + '（测试）', bodyText, bodyHtml);
     log('TEST ' + today);
@@ -269,23 +299,26 @@ async function main() {
     log('SENT ' + today);
   }
 
-  const ix = allGhosts.find((g) => g.hash === IX_HASH);
-  if (ix && state.ixAlertedCycle !== today) {
-    const ixName = ix.zh || 'IX Shell';
-    const ixText = '【命运2】IX Shell 上架提醒 · ' + today + '\n\n' +
-      ixName + '（IX Shell）— ' + ix.type + ' — ' + fmt(ix.cost) + '（' + (ix.currency === 'dust' ? '光尘' : '银币') + '）\n\n' +
-      '机灵外壳，轮换结束时间以游戏内为准。';
+  const watched = WATCH_HASH ? allGhosts.find((g) => g.hash === WATCH_HASH) : null;
+  if (watched && state.ixAlertedCycle !== today) {
+    const watchZh = watched.zh || watched.name || WATCH_NAME;
+    const watchEn = watched.name || WATCH_NAME;
+    const watchCur = watched.currency === 'dust' ? '光尘' : '银币';
+    const watchIcon = safeUrl(watched.icon);
+    const ixText = '【命运2】' + watchEn + ' 上架提醒 · ' + today + '\n\n' +
+      watchZh + '（' + watchEn + '）— ' + typeLabel(watched) + ' — ' + fmt(watched.cost) + '（' + watchCur + '）\n\n' +
+      '轮换结束时间以游戏内为准。';
     const ixHtml = '<div style="font-family:-apple-system,Segoe UI,Microsoft YaHei,sans-serif;max-width:520px;margin:0 auto">' +
-      '<h2 style="color:#c98a00">⭐ IX Shell 上架了</h2>' +
-      '<p style="color:#888">' + today + '</p>' +
+      '<h2 style="color:#c98a00">⭐ ' + escHtml(watchEn) + ' 上架了</h2>' +
+      '<p style="color:#888">' + escHtml(today) + '</p>' +
       '<table style="border-collapse:collapse"><tr>' +
-      '<td style="padding:10px">' + (ix.icon ? '<img src="' + ix.icon + '" width="72" height="72" style="border-radius:8px">' : '') + '</td>' +
-      '<td style="padding:10px"><b style="font-size:18px">' + ixName + '</b><br><span style="color:#888">IX Shell · ' + ix.type + '</span><br><b>' + fmt(ix.cost) + '</b> ' + (ix.currency === 'dust' ? '光尘' : '银币') + '</td>' +
+      '<td style="padding:10px">' + (watchIcon ? '<img src="' + watchIcon + '" width="72" height="72" style="border-radius:8px">' : '') + '</td>' +
+      '<td style="padding:10px"><b style="font-size:18px">' + escHtml(watchZh) + '</b><br><span style="color:#888">' + escHtml(watchEn) + ' · ' + escHtml(typeLabel(watched)) + '</span><br><b>' + escHtml(fmt(watched.cost)) + '</b> ' + watchCur + '</td>' +
       '</tr></table></div>';
-    await send('⭐ IX Shell 上架 · ' + today, ixText, ixHtml);
+    await send('⭐ ' + watchEn + ' 上架 · ' + today, ixText, ixHtml);
     state.ixAlertedCycle = today;
     fs.writeFileSync(stateFile, JSON.stringify(state, null, 2), 'utf8');
-    log('IX ALERT ' + today);
+    log('WATCH ALERT ' + today + ' hash=' + WATCH_HASH);
   }
 
   fs.rmSync(previewTxt, { force: true });
@@ -303,10 +336,27 @@ async function send(subject, text, html) {
     secure: Number(SMTP_PORT || 465) === 465,
     auth: { user: SMTP_USER, pass: SMTP_PASS },
   });
-  const info = await transporter.sendMail({ from: '"Eververse 日报" <' + SMTP_USER + '>', to: MAIL_TO, subject, text, html });
-  const ok = (info.accepted || []).length > 0 && (info.rejected || []).length === 0 && String(info.response || '').startsWith('250');
-  if (!ok) throw new Error('SMTP 未确认发送: ' + JSON.stringify({ accepted: info.accepted, rejected: info.rejected, response: info.response }));
-  console.log('mail sent: ' + subject + ' (' + info.response + ')');
+  let info;
+  try {
+    info = await transporter.sendMail({ from: '"Eververse 日报" <' + SMTP_USER + '>', to: MAIL_TO, subject, text, html });
+  } catch (err) {
+    // 仅提取安全诊断字段并脱敏邮箱，避免 Nodemailer 异常对象的 envelope/rejected 字段把收发件人地址打印进公开日志
+    const meta = [err && err.code, err && err.responseCode ? 'SMTP ' + err.responseCode : '', err && err.command]
+      .filter(Boolean)
+      .join(' / ');
+    throw new Error('SMTP 发送失败' + (meta ? ' (' + meta + ')' : '') + ': ' + redact(err && err.message ? err.message : err));
+  }
+  const acceptedCount = (info.accepted || []).length;
+  const rejectedCount = (info.rejected || []).length;
+  const response = redact(info.response);
+  const ok = acceptedCount > 0 && rejectedCount === 0 && String(info.response || '').startsWith('250');
+  if (!ok) {
+    throw new Error('SMTP 未确认发送: ' + JSON.stringify({ acceptedCount, rejectedCount, response }));
+  }
+  console.log('mail sent: ' + subject + ' (' + response + ')');
 }
 
-main().catch((e) => { console.error('ERROR', e); process.exit(1); });
+main().catch((e) => {
+  console.error('ERROR:', redact(e && e.message ? e.message : e));
+  process.exit(1);
+});

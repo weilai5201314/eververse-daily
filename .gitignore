@@ -1,5 +1,8 @@
 node_modules/
 .idea/
 .secrets/
+.env
+.env.*
 data/previews/
 data/run.log
+命运2项目记录.md

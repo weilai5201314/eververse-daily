@@ -1,9 +1,24 @@
 {
   "name": "eververse-daily",
-  "private": true,
+  "version": "1.0.0",
+  "description": "Destiny 2 Eververse daily Ghost Shell & Ghost Projection email notifier via GitHub Actions",
+  "license": "MIT",
   "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/weilai5201314/eververse-daily.git"
+  },
+  "keywords": [
+    "destiny2",
+    "eververse",
+    "bungie",
+    "github-actions",
+    "nodemailer"
+  ],
   "scripts": {
-    "send": "node eververse-daily.mjs --send"
+    "preview": "node eververse-daily.mjs",
+    "send": "node eververse-daily.mjs --send",
+    "verify": "node verify-sources.mjs"
   },
   "dependencies": {
     "nodemailer": "^10.1.7"

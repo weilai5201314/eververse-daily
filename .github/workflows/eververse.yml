@@ -1,7 +1,7 @@
 name: eververse-daily
 
 on:
-  workflow_dispatch:         # 允许手动触发
+  workflow_dispatch:         # 由外部定时服务（如 Cloudflare Workers）或手动触发
     inputs:
       mode:
         description: 'normal = 正常（当天已发会 SKIP）；test = 强制发一封测试信，不动 state'
@@ -10,10 +10,10 @@ on:
         default: normal
 
 permissions:
-  contents: write            # 需要把 state.json 提交回仓库
+  contents: write            # 需要把 state.json / zh-cache.json / history 提交回仓库
 
 concurrency:
-  group: eververse-daily     # 防止两次定时任务同时推送
+  group: eververse-daily     # 防止并发触发导致重复发信
   cancel-in-progress: false
 
 jobs:
@@ -43,7 +43,9 @@ jobs:
           SMTP_USER: ${{ secrets.SMTP_USER }}
           SMTP_PASS: ${{ secrets.SMTP_PASS }}
           MAIL_TO:   ${{ secrets.MAIL_TO }}
-          BUNGIE_API_KEY: ${{ secrets.BUNGIE_API_KEY }}   # 只用于查中文名
+          BUNGIE_API_KEY: ${{ secrets.BUNGIE_API_KEY }}   # 可选，只用于查中文名
+          WATCH_ITEM_HASH: ${{ vars.WATCH_ITEM_HASH }}     # 可选，自定义单独监控商品 hash（默认 IX Shell）
+          WATCH_ITEM_NAME: ${{ vars.WATCH_ITEM_NAME }}     # 可选，自定义单独监控商品名称
 
       - name: Persist state / history
         run: |

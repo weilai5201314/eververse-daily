@@ -5,8 +5,10 @@ const SHOP = 'https://shoppation.com/api/shop-json/destiny2';
 const REPORT = 'https://api.eververse.report/api/eververse/current';
 const KYBER = 'https://kyberscorner.com/destiny2/eververse/';
 
+const USER_AGENT = 'eververse-daily/1.0 (+https://github.com/weilai5201314/eververse-daily)';
+
 const get = async (url) => {
-  const r = await fetch(url, { cache: 'no-store', headers: { 'user-agent': 'Mozilla/5.0 (compatible; eververse-check)' }, signal: AbortSignal.timeout(20000) });
+  const r = await fetch(url, { cache: 'no-store', headers: { 'user-agent': USER_AGENT }, signal: AbortSignal.timeout(20000) });
   if (!r.ok) throw new Error(url + ' -> HTTP ' + r.status);
   return r;
 };
