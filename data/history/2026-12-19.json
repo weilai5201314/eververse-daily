@@ -2,7 +2,8 @@
   "cycleStart": "2026-12-18T17:00:00.000Z",
   "sources": [
     "shoppation(光尘18/银币8)",
-    "eververse.report(光尘18/银币0)"
+    "eververse.report(光尘18/银币0)",
+    "kyberscorner(光尘18/银币8)"
   ],
   "dust": [
     {
@@ -14,7 +15,8 @@
       "icon": "https://www.bungie.net/common/destiny2_content/icons/84d9458f875078d142ff9ca45d3f6e80.jpg",
       "from": [
         "shoppation",
-        "eververse.report"
+        "eververse.report",
+        "kyberscorner"
       ]
     },
     {
@@ -26,7 +28,8 @@
       "icon": "https://www.bungie.net/common/destiny2_content/icons/baa714bd91a01de9de986f9de8f92be0.jpg",
       "from": [
         "shoppation",
-        "eververse.report"
+        "eververse.report",
+        "kyberscorner"
       ]
     },
     {
@@ -38,7 +41,8 @@
       "icon": "https://www.bungie.net/common/destiny2_content/icons/f3e9c5bbb99caa7813dbf5df92c1fc06.jpg",
       "from": [
         "shoppation",
-        "eververse.report"
+        "eververse.report",
+        "kyberscorner"
       ]
     },
     {
@@ -50,7 +54,8 @@
       "icon": "https://www.bungie.net/common/destiny2_content/icons/ec221d2ab2ba0641540ee1457ef8f9b2.jpg",
       "from": [
         "shoppation",
-        "eververse.report"
+        "eververse.report",
+        "kyberscorner"
       ],
       "zh": "幽魂飞行机壳"
     },
@@ -63,7 +68,8 @@
       "icon": "https://www.bungie.net/common/destiny2_content/icons/1644edb935d6259b7c80025488aefe12.jpg",
       "from": [
         "shoppation",
-        "eververse.report"
+        "eververse.report",
+        "kyberscorner"
       ]
     },
     {
@@ -75,7 +81,8 @@
       "icon": "https://www.bungie.net/common/destiny2_content/icons/7b034817d29fa665b59916700059a9fe.jpg",
       "from": [
         "shoppation",
-        "eververse.report"
+        "eververse.report",
+        "kyberscorner"
       ]
     },
     {
@@ -87,7 +94,8 @@
       "icon": "https://www.bungie.net/common/destiny2_content/icons/7b769ec78bc3158feb6f68c98b31c815.jpg",
       "from": [
         "shoppation",
-        "eververse.report"
+        "eververse.report",
+        "kyberscorner"
       ]
     },
     {
@@ -99,7 +107,8 @@
       "icon": "https://www.bungie.net/common/destiny2_content/icons/65dfbb0191ac50601309e590ee54df08.jpg",
       "from": [
         "shoppation",
-        "eververse.report"
+        "eververse.report",
+        "kyberscorner"
       ]
     },
     {
@@ -111,7 +120,8 @@
       "icon": "https://www.bungie.net/common/destiny2_content/icons/453d303f2a0bd4c44cc439658b7e0bc5.jpg",
       "from": [
         "shoppation",
-        "eververse.report"
+        "eververse.report",
+        "kyberscorner"
       ]
     },
     {
@@ -123,7 +133,8 @@
       "icon": "https://www.bungie.net/common/destiny2_content/icons/19117eadb4f1ffa74f1392094862f0c1.jpg",
       "from": [
         "shoppation",
-        "eververse.report"
+        "eververse.report",
+        "kyberscorner"
       ]
     },
     {
@@ -135,7 +146,8 @@
       "icon": "https://www.bungie.net/common/destiny2_content/icons/6391f985eea622dd24e8b8b9518fcc77.jpg",
       "from": [
         "shoppation",
-        "eververse.report"
+        "eververse.report",
+        "kyberscorner"
       ],
       "zh": "星芒冰影幼龙"
     },
@@ -148,7 +160,8 @@
       "icon": "https://www.bungie.net/common/destiny2_content/icons/883a2b158f9b539f9267847c1fc4a786.jpg",
       "from": [
         "shoppation",
-        "eververse.report"
+        "eververse.report",
+        "kyberscorner"
       ]
     },
     {
@@ -160,7 +173,8 @@
       "icon": "https://www.bungie.net/common/destiny2_content/icons/5d4c4e82c45934661775845b08a688eb.jpg",
       "from": [
         "shoppation",
-        "eververse.report"
+        "eververse.report",
+        "kyberscorner"
       ]
     },
     {
@@ -172,7 +186,8 @@
       "icon": "https://www.bungie.net/common/destiny2_content/icons/ac1444d40182257449629772b07104b6.jpg",
       "from": [
         "shoppation",
-        "eververse.report"
+        "eververse.report",
+        "kyberscorner"
       ]
     },
     {
@@ -184,7 +199,8 @@
       "icon": "https://www.bungie.net/common/destiny2_content/icons/95a8a13ca937fc9260e53c910b4390c7.jpg",
       "from": [
         "shoppation",
-        "eververse.report"
+        "eververse.report",
+        "kyberscorner"
       ]
     },
     {
@@ -196,7 +212,8 @@
       "icon": "https://www.bungie.net/common/destiny2_content/icons/e0628d4c827a41543442b62a6b23d679.jpg",
       "from": [
         "shoppation",
-        "eververse.report"
+        "eververse.report",
+        "kyberscorner"
       ]
     },
     {
@@ -208,7 +225,8 @@
       "icon": "https://www.bungie.net/common/destiny2_content/icons/262745cd4b3c5b995cfa388127f7e56d.jpg",
       "from": [
         "shoppation",
-        "eververse.report"
+        "eververse.report",
+        "kyberscorner"
       ]
     },
     {
@@ -220,7 +238,8 @@
       "icon": "https://www.bungie.net/common/destiny2_content/icons/07f0ec87b3367fe5cd6533d113a4e160.jpg",
       "from": [
         "shoppation",
-        "eververse.report"
+        "eververse.report",
+        "kyberscorner"
       ]
     }
   ],
@@ -233,7 +252,8 @@
       "cost": 1000,
       "icon": "https://www.bungie.net/common/destiny2_content/icons/99a93359af010d7cc643aed74a08bad4.jpg",
       "from": [
-        "shoppation"
+        "shoppation",
+        "kyberscorner"
       ]
     },
     {
@@ -244,7 +264,8 @@
       "cost": 1000,
       "icon": "https://www.bungie.net/common/destiny2_content/icons/8afe3149381232010aed630d58890938.jpg",
       "from": [
-        "shoppation"
+        "shoppation",
+        "kyberscorner"
       ]
     },
     {
@@ -255,7 +276,8 @@
       "cost": 500,
       "icon": "https://www.bungie.net/common/destiny2_content/icons/d7131142666edcfbce17e1d5ffbfb90f.jpg",
       "from": [
-        "shoppation"
+        "shoppation",
+        "kyberscorner"
       ]
     },
     {
@@ -266,7 +288,8 @@
       "cost": 500,
       "icon": "https://www.bungie.net/common/destiny2_content/icons/07d48114775d6f6cd7d65c55dc382ea5.jpg",
       "from": [
-        "shoppation"
+        "shoppation",
+        "kyberscorner"
       ]
     },
     {
@@ -277,7 +300,8 @@
       "cost": 800,
       "icon": "https://www.bungie.net/common/destiny2_content/icons/43831848e6ca344cfadf48cd2faa609e.jpg",
       "from": [
-        "shoppation"
+        "shoppation",
+        "kyberscorner"
       ]
     },
     {
@@ -288,7 +312,8 @@
       "cost": 800,
       "icon": "https://www.bungie.net/common/destiny2_content/icons/703755171f537e76ba9ea2ad76963441.jpg",
       "from": [
-        "shoppation"
+        "shoppation",
+        "kyberscorner"
       ]
     },
     {
@@ -299,7 +324,8 @@
       "cost": 800,
       "icon": "https://www.bungie.net/common/destiny2_content/icons/911c76f69ec416ebceed420e26f07eb8.jpg",
       "from": [
-        "shoppation"
+        "shoppation",
+        "kyberscorner"
       ]
     },
     {
@@ -310,7 +336,8 @@
       "cost": 600,
       "icon": "https://www.bungie.net/common/destiny2_content/icons/138e38d4013295959737d69ac4a98baf.jpg",
       "from": [
-        "shoppation"
+        "shoppation",
+        "kyberscorner"
       ],
       "zh": "冲击机壳"
     }
@@ -325,7 +352,8 @@
       "icon": "https://www.bungie.net/common/destiny2_content/icons/ec221d2ab2ba0641540ee1457ef8f9b2.jpg",
       "from": [
         "shoppation",
-        "eververse.report"
+        "eververse.report",
+        "kyberscorner"
       ],
       "zh": "幽魂飞行机壳"
     },
@@ -338,7 +366,8 @@
       "icon": "https://www.bungie.net/common/destiny2_content/icons/6391f985eea622dd24e8b8b9518fcc77.jpg",
       "from": [
         "shoppation",
-        "eververse.report"
+        "eververse.report",
+        "kyberscorner"
       ],
       "zh": "星芒冰影幼龙"
     },
@@ -350,7 +379,8 @@
       "cost": 600,
       "icon": "https://www.bungie.net/common/destiny2_content/icons/138e38d4013295959737d69ac4a98baf.jpg",
       "from": [
-        "shoppation"
+        "shoppation",
+        "kyberscorner"
       ],
       "zh": "冲击机壳"
     }
