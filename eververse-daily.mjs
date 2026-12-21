@@ -51,6 +51,35 @@ const escHtml = (s) => String(s ?? '')
   .replace(/"/g, '&quot;')
   .replace(/'/g, '&#39;');
 const safeUrl = (u) => (typeof u === 'string' && /^https:\/\//i.test(u) ? escHtml(u) : '');
+const wrapEmailHtml = (inner) =>
+  '<!DOCTYPE html>' +
+  '<html lang="zh-CN">' +
+  '<head>' +
+  '<meta charset="utf-8">' +
+  '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+  '<meta name="color-scheme" content="light dark">' +
+  '<meta name="supported-color-schemes" content="light dark">' +
+  '<style>' +
+  ':root { color-scheme: light dark; supported-color-schemes: light dark; }' +
+  'html, body { margin: 0; padding: 0; background-color: #ffffff; color: #222222; }' +
+  '@media (prefers-color-scheme: dark) {' +
+  'html, body, .ev-bg { background-color: #000000 !important; color: #f2f2f2 !important; }' +
+  '.ev-title { color: #f2f2f2 !important; }' +
+  '.ev-sub { color: #a1a1a6 !important; }' +
+  '.ev-muted { color: #8e8e93 !important; }' +
+  '.ev-foot { color: #7c7c80 !important; }' +
+  '.ev-cell { border-bottom-color: #2c2c2e !important; color: #f2f2f2 !important; }' +
+  '.ev-dust { color: #f0b429 !important; }' +
+  '.ev-silver { color: #5b9bff !important; }' +
+  '}' +
+  '</style>' +
+  '</head>' +
+  '<body class="ev-bg" style="margin:0;padding:0;background-color:#ffffff;color:#222222">' +
+  '<div class="ev-bg" style="background-color:#ffffff;padding:12px 16px">' +
+  inner +
+  '</div>' +
+  '</body>' +
+  '</html>';
 
 // 单个请求 20 秒上限：源吊死时只让那一个源失败，不要拖到 workflow 的 10 分钟上限把整轮 cancel 掉。
 const FETCH_TIMEOUT_MS = 20000;
@@ -247,25 +276,26 @@ async function main() {
   };
   const htmlRow = (g) =>
     '<tr>' +
-    '<td style="padding:8px 10px;border-bottom:1px solid #eee;width:56px">' + iconCell(g) + '</td>' +
-    '<td style="padding:8px 10px;border-bottom:1px solid #eee"><b>' + escHtml(g.zh || g.name) + '</b>' +
-    (g.zh ? '<br><span style="color:#888;font-size:12px">' + escHtml(g.name) + '</span>' : '') +
-    '<br><span style="color:#aaa;font-size:12px">' + escHtml(typeLabel(g)) + '</span></td>' +
-    '<td style="padding:8px 10px;border-bottom:1px solid #eee;text-align:right;white-space:nowrap"><b>' + escHtml(fmt(g.cost)) + '</b></td>' +
+    '<td class="ev-cell" style="padding:8px 10px;border-bottom:1px solid #eee;width:56px">' + iconCell(g) + '</td>' +
+    '<td class="ev-cell" style="padding:8px 10px;border-bottom:1px solid #eee"><b>' + escHtml(g.zh || g.name) + '</b>' +
+    (g.zh ? '<br><span class="ev-sub" style="color:#888;font-size:12px">' + escHtml(g.name) + '</span>' : '') +
+    '<br><span class="ev-muted" style="color:#aaa;font-size:12px">' + escHtml(typeLabel(g)) + '</span></td>' +
+    '<td class="ev-cell" style="padding:8px 10px;border-bottom:1px solid #eee;text-align:right;white-space:nowrap"><b>' + escHtml(fmt(g.cost)) + '</b></td>' +
     '</tr>';
-  const section = (title, list, color) =>
-    '<h3 style="margin:22px 0 8px;color:' + color + '">' + escHtml(title) + '</h3>' +
+  const section = (title, list, color, cls) =>
+    '<h3 class="' + cls + '" style="margin:22px 0 8px;color:' + color + '">' + escHtml(title) + '</h3>' +
     (list.length
       ? '<table style="border-collapse:collapse;width:100%">' + list.map(htmlRow).join('') + '</table>'
-      : '<p style="color:#888">今天没有</p>');
-  const bodyHtml =
-    '<div style="font-family:-apple-system,Segoe UI,Microsoft YaHei,sans-serif;max-width:600px;margin:0 auto;color:#222">' +
+      : '<p class="ev-sub" style="color:#888">今天没有</p>');
+  const bodyHtml = wrapEmailHtml(
+    '<div class="ev-title" style="font-family:-apple-system,Segoe UI,Microsoft YaHei,sans-serif;max-width:600px;margin:0 auto;color:#222">' +
     '<h2 style="margin:0 0 4px">【命运2】今日机灵</h2>' +
-    '<p style="color:#888;margin:0 0 12px">' + escHtml(today) + ' · Eververse</p>' +
-    section('光尘（Bright Dust）', ghostsDust, '#c98a00') +
-    section('银币（Silver）', ghostsSilver, '#2f6fdb') +
-    '<p style="color:#bbb;font-size:12px;margin-top:22px">' + escHtml(unionNote) + '</p>' +
-    '</div>';
+    '<p class="ev-sub" style="color:#888;margin:0 0 12px">' + escHtml(today) + ' · Eververse</p>' +
+    section('光尘（Bright Dust）', ghostsDust, '#c98a00', 'ev-dust') +
+    section('银币（Silver）', ghostsSilver, '#2f6fdb', 'ev-silver') +
+    '<p class="ev-foot" style="color:#bbb;font-size:12px;margin-top:22px">' + escHtml(unionNote) + '</p>' +
+    '</div>'
+  );
 
   fs.writeFileSync(path.join(histDir, today + '.json'), JSON.stringify({ cycleStart, sources: counts, dust, silver, ghosts: allGhosts }, null, 2), 'utf8');
   const previewTxt = path.join(prevDir, 'preview-' + today + '.txt');
@@ -308,13 +338,15 @@ async function main() {
     const ixText = '【命运2】' + watchEn + ' 上架提醒 · ' + today + '\n\n' +
       watchZh + '（' + watchEn + '）— ' + typeLabel(watched) + ' — ' + fmt(watched.cost) + '（' + watchCur + '）\n\n' +
       '轮换结束时间以游戏内为准。';
-    const ixHtml = '<div style="font-family:-apple-system,Segoe UI,Microsoft YaHei,sans-serif;max-width:520px;margin:0 auto">' +
-      '<h2 style="color:#c98a00">⭐ ' + escHtml(watchEn) + ' 上架了</h2>' +
-      '<p style="color:#888">' + escHtml(today) + '</p>' +
+    const ixHtml = wrapEmailHtml(
+      '<div class="ev-title" style="font-family:-apple-system,Segoe UI,Microsoft YaHei,sans-serif;max-width:520px;margin:0 auto;color:#222">' +
+      '<h2 class="ev-dust" style="color:#c98a00">⭐ ' + escHtml(watchEn) + ' 上架了</h2>' +
+      '<p class="ev-sub" style="color:#888">' + escHtml(today) + '</p>' +
       '<table style="border-collapse:collapse"><tr>' +
-      '<td style="padding:10px">' + (watchIcon ? '<img src="' + watchIcon + '" width="72" height="72" style="border-radius:8px">' : '') + '</td>' +
-      '<td style="padding:10px"><b style="font-size:18px">' + escHtml(watchZh) + '</b><br><span style="color:#888">' + escHtml(watchEn) + ' · ' + escHtml(typeLabel(watched)) + '</span><br><b>' + escHtml(fmt(watched.cost)) + '</b> ' + watchCur + '</td>' +
-      '</tr></table></div>';
+      '<td style="padding:10px">' + (watchIcon ? '<img src="' + watchIcon + '" width="72" height="72" style="border-radius:8px;display:block">' : '') + '</td>' +
+      '<td class="ev-title" style="padding:10px;color:#222"><b style="font-size:18px">' + escHtml(watchZh) + '</b><br><span class="ev-sub" style="color:#888">' + escHtml(watchEn) + ' · ' + escHtml(typeLabel(watched)) + '</span><br><b>' + escHtml(fmt(watched.cost)) + '</b> ' + watchCur + '</td>' +
+      '</tr></table></div>'
+    );
     await send('⭐ ' + watchEn + ' 上架 · ' + today, ixText, ixHtml);
     state.ixAlertedCycle = today;
     fs.writeFileSync(stateFile, JSON.stringify(state, null, 2), 'utf8');
