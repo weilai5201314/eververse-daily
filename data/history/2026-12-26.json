@@ -2,7 +2,8 @@
   "cycleStart": "2026-12-25T17:00:00.000Z",
   "sources": [
     "shoppation(光尘18/银币8)",
-    "eververse.report(光尘18/银币0)"
+    "eververse.report(光尘18/银币0)",
+    "kyberscorner(光尘18/银币7)"
   ],
   "dust": [
     {
@@ -14,7 +15,8 @@
       "icon": "https://www.bungie.net/common/destiny2_content/icons/2a802274e607f693c1d10c9e90daeb73.jpg",
       "from": [
         "shoppation",
-        "eververse.report"
+        "eververse.report",
+        "kyberscorner"
       ]
     },
     {
@@ -26,7 +28,8 @@
       "icon": "https://www.bungie.net/common/destiny2_content/icons/5144e1ca6f19f382ab26dcacf84f9c3e.jpg",
       "from": [
         "shoppation",
-        "eververse.report"
+        "eververse.report",
+        "kyberscorner"
       ]
     },
     {
@@ -38,7 +41,8 @@
       "icon": "https://www.bungie.net/common/destiny2_content/icons/0520605046dc35772f24a98bce0de2ed.jpg",
       "from": [
         "shoppation",
-        "eververse.report"
+        "eververse.report",
+        "kyberscorner"
       ]
     },
     {
@@ -50,7 +54,8 @@
       "icon": "https://www.bungie.net/common/destiny2_content/icons/91fd29dba9c4ea3c1a6e8e12dd9cc605.jpg",
       "from": [
         "shoppation",
-        "eververse.report"
+        "eververse.report",
+        "kyberscorner"
       ],
       "zh": "加强马力机壳"
     },
@@ -63,7 +68,8 @@
       "icon": "https://www.bungie.net/common/destiny2_content/icons/d84f8b01e3e8586d4727bd643c8436c8.jpg",
       "from": [
         "shoppation",
-        "eververse.report"
+        "eververse.report",
+        "kyberscorner"
       ]
     },
     {
@@ -75,7 +81,8 @@
       "icon": "https://www.bungie.net/common/destiny2_content/icons/74fe3f2ce28d8442c767449060995370.jpg",
       "from": [
         "shoppation",
-        "eververse.report"
+        "eververse.report",
+        "kyberscorner"
       ]
     },
     {
@@ -87,7 +94,8 @@
       "icon": "https://www.bungie.net/common/destiny2_content/icons/68bbac7c5d592b993fbd702edf74beec.jpg",
       "from": [
         "shoppation",
-        "eververse.report"
+        "eververse.report",
+        "kyberscorner"
       ]
     },
     {
@@ -99,7 +107,8 @@
       "icon": "https://www.bungie.net/common/destiny2_content/icons/a420670435ce1cc62e5d146dae0c4717.jpg",
       "from": [
         "shoppation",
-        "eververse.report"
+        "eververse.report",
+        "kyberscorner"
       ]
     },
     {
@@ -111,7 +120,8 @@
       "icon": "https://www.bungie.net/common/destiny2_content/icons/a06285fa0f95922013dd0274ae6d80d0.jpg",
       "from": [
         "shoppation",
-        "eververse.report"
+        "eververse.report",
+        "kyberscorner"
       ]
     },
     {
@@ -123,7 +133,8 @@
       "icon": "https://www.bungie.net/common/destiny2_content/icons/92f66151d4e34eaa3bf8b4c6f53b4ddf.jpg",
       "from": [
         "shoppation",
-        "eververse.report"
+        "eververse.report",
+        "kyberscorner"
       ]
     },
     {
@@ -135,7 +146,8 @@
       "icon": "https://www.bungie.net/common/destiny2_content/icons/f06d367a815b36d91db1e72a26af818c.jpg",
       "from": [
         "shoppation",
-        "eververse.report"
+        "eververse.report",
+        "kyberscorner"
       ],
       "zh": "中国航天局投影"
     },
@@ -148,7 +160,8 @@
       "icon": "https://www.bungie.net/common/destiny2_content/icons/4ef353ef3b98162150344933a2590998.jpg",
       "from": [
         "shoppation",
-        "eververse.report"
+        "eververse.report",
+        "kyberscorner"
       ]
     },
     {
@@ -160,7 +173,8 @@
       "icon": "https://www.bungie.net/common/destiny2_content/icons/5691ec78d4183583f5e25be92c0eaf9b.jpg",
       "from": [
         "shoppation",
-        "eververse.report"
+        "eververse.report",
+        "kyberscorner"
       ]
     },
     {
@@ -172,7 +186,8 @@
       "icon": "https://www.bungie.net/common/destiny2_content/icons/2ea80e60904fb10f7c3920086221985d.jpg",
       "from": [
         "shoppation",
-        "eververse.report"
+        "eververse.report",
+        "kyberscorner"
       ]
     },
     {
@@ -184,7 +199,8 @@
       "icon": "https://www.bungie.net/common/destiny2_content/icons/281987e418419e468570bd3657713177.jpg",
       "from": [
         "shoppation",
-        "eververse.report"
+        "eververse.report",
+        "kyberscorner"
       ]
     },
     {
@@ -196,7 +212,8 @@
       "icon": "https://www.bungie.net/common/destiny2_content/icons/2b1daa50fedede89d64aebdf8fd5cb4f.jpg",
       "from": [
         "shoppation",
-        "eververse.report"
+        "eververse.report",
+        "kyberscorner"
       ]
     },
     {
@@ -208,7 +225,8 @@
       "icon": "https://www.bungie.net/common/destiny2_content/icons/50dae19dac04a34f59e47e80a29858fe.jpg",
       "from": [
         "shoppation",
-        "eververse.report"
+        "eververse.report",
+        "kyberscorner"
       ]
     },
     {
@@ -220,7 +238,8 @@
       "icon": "https://www.bungie.net/common/destiny2_content/icons/808eaf367e3212e0f881c6aee9b8a524.jpg",
       "from": [
         "shoppation",
-        "eververse.report"
+        "eververse.report",
+        "kyberscorner"
       ]
     }
   ],
@@ -233,7 +252,8 @@
       "cost": 1000,
       "icon": "https://www.bungie.net/common/destiny2_content/icons/350eda256d75478d24a2196331a95903.jpg",
       "from": [
-        "shoppation"
+        "shoppation",
+        "kyberscorner"
       ]
     },
     {
@@ -244,7 +264,8 @@
       "cost": 1000,
       "icon": "https://www.bungie.net/common/destiny2_content/icons/41b410dbf888f3256867c011a4e955e5.jpg",
       "from": [
-        "shoppation"
+        "shoppation",
+        "kyberscorner"
       ]
     },
     {
@@ -255,7 +276,8 @@
       "cost": 500,
       "icon": "https://www.bungie.net/common/destiny2_content/icons/f2dc92ca7e5a404f9981af60e4e95699.jpg",
       "from": [
-        "shoppation"
+        "shoppation",
+        "kyberscorner"
       ]
     },
     {
@@ -277,7 +299,8 @@
       "cost": 800,
       "icon": "https://www.bungie.net/common/destiny2_content/icons/0ccf5246aeacda4b6727440e210e2a6e.jpg",
       "from": [
-        "shoppation"
+        "shoppation",
+        "kyberscorner"
       ]
     },
     {
@@ -288,7 +311,8 @@
       "cost": 800,
       "icon": "https://www.bungie.net/common/destiny2_content/icons/49c9c1333c23c32e6012d88f698a2ee7.jpg",
       "from": [
-        "shoppation"
+        "shoppation",
+        "kyberscorner"
       ]
     },
     {
@@ -299,7 +323,8 @@
       "cost": 800,
       "icon": "https://www.bungie.net/common/destiny2_content/icons/07e240f763602eaa64b8078f92861909.jpg",
       "from": [
-        "shoppation"
+        "shoppation",
+        "kyberscorner"
       ]
     },
     {
@@ -310,7 +335,8 @@
       "cost": 600,
       "icon": "https://www.bungie.net/common/destiny2_content/icons/2602b1a118d9e19a0a2fbbc922d6a6e6.jpg",
       "from": [
-        "shoppation"
+        "shoppation",
+        "kyberscorner"
       ],
       "zh": "可可机壳"
     }
@@ -325,7 +351,8 @@
       "icon": "https://www.bungie.net/common/destiny2_content/icons/91fd29dba9c4ea3c1a6e8e12dd9cc605.jpg",
       "from": [
         "shoppation",
-        "eververse.report"
+        "eververse.report",
+        "kyberscorner"
       ],
       "zh": "加强马力机壳"
     },
@@ -338,7 +365,8 @@
       "icon": "https://www.bungie.net/common/destiny2_content/icons/f06d367a815b36d91db1e72a26af818c.jpg",
       "from": [
         "shoppation",
-        "eververse.report"
+        "eververse.report",
+        "kyberscorner"
       ],
       "zh": "中国航天局投影"
     },
@@ -350,7 +378,8 @@
       "cost": 600,
       "icon": "https://www.bungie.net/common/destiny2_content/icons/2602b1a118d9e19a0a2fbbc922d6a6e6.jpg",
       "from": [
-        "shoppation"
+        "shoppation",
+        "kyberscorner"
       ],
       "zh": "可可机壳"
     }
